@@ -69,6 +69,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #timer{font-variant-numeric:tabular-nums}
 
 #playback{width:100%;border-radius:10px;background:#000;max-height:62vh}
+.bar{height:8px;background:#0f1826;border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+#sendInfo.ok{color:var(--ok)} #sendInfo.bad{color:var(--bad)}
+#codeLine{color:var(--ok)}
 </style>
 </head>
 <body>
@@ -90,6 +94,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
       <textarea id="script" placeholder="把逐字稿貼在這裡"></textarea>
     </div>
     <p class="note" id="estimate"></p>
+    <p class="note" id="codeLine" hidden></p>
   </div>
 
   <div class="card">
@@ -163,7 +168,10 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <h1 id="doneTitle">錄好了</h1>
   <video id="playback" controls playsinline></video>
   <p class="muted" id="doneInfo"></p>
-  <button id="btnSave">存到照片</button>
+  <button id="btnSend" hidden>送去 JWM（到 LINE 選版型）</button>
+  <div class="bar" id="sendBar" hidden><i id="sendFill"></i></div>
+  <p class="muted" id="sendInfo" hidden></p>
+  <button id="btnSave" class="sec">存到照片</button>
   <button id="btnRetake" class="sec">重錄這支</button>
   <button id="btnHome" class="sec">回首頁</button>
   <p class="note">按「存到照片」會打開分享選單，請選「儲存影片」。如果沒出現，請按住上方影片，選「儲存到照片」。</p>
@@ -180,6 +188,8 @@ var standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(d
 function load(k, d){ try { var v = localStorage.getItem('prompter.' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }
 function save(k, v){ try { localStorage.setItem('prompter.' + k, JSON.stringify(v)); } catch(e){} }
 
+var N8N = 'https://n8n.jeffwealth.com/webhook/';
+var code = null;   // 影片代號（從 LINE 帶來；沒有就在上傳時自動產生）
 var SAMPLE_TITLE = '範例：保單健檢 30 秒';
 var SAMPLE = '大家好，我是傑夫。今天花三十秒，跟你聊一個很多人都忽略的問題：你的保險，到底有沒有跟上你的人生？\n\n結婚、買房、生小孩，每一個階段的保障需求都不一樣。如果你的保單還停在十年前，那可能就是時候重新檢視了。\n\n有問題歡迎留言，我們下次見。';
 
@@ -212,7 +222,7 @@ $('boxh').oninput = function(){ cfg.boxh = parseInt(this.value,10); refreshLabel
 $('quality').onchange = function(){ cfg.quality = this.value; saveCfg(); };
 $('countdown').onchange = function(){ cfg.countdown = this.value; saveCfg(); };
 var draftTimer = 0;
-function onEdit(){ estimate(); clearTimeout(draftTimer); draftTimer = setTimeout(function(){ save('draft', {title:$('title').value, script:$('script').value}); }, 400); }
+function onEdit(){ estimate(); clearTimeout(draftTimer); draftTimer = setTimeout(function(){ save('draft', {title:$('title').value, script:$('script').value, code:code}); }, 400); }
 $('script').oninput = onEdit; $('title').oninput = onEdit;
 
 function renderRecent(){
@@ -224,14 +234,14 @@ function renderRecent(){
     var s = document.createElement('span'); s.textContent = it.title || it.script.slice(0, 16);
     var sm = document.createElement('small'); sm.textContent = it.when || '';
     b.appendChild(s); b.appendChild(sm);
-    b.onclick = function(){ $('script').value = it.script; $('title').value = it.title || ''; onEdit(); window.scrollTo({top:0, behavior:'smooth'}); };
+    b.onclick = function(){ $('script').value = it.script; $('title').value = it.title || ''; code = it.code || null; showCode(); onEdit(); window.scrollTo({top:0, behavior:'smooth'}); };
     box.appendChild(b);
   });
 }
 function remember(title, script){
   var list = load('recent', []).filter(function(it){ return it.script !== script; });
   var d = new Date();
-  list.unshift({ title:title, script:script, when:(d.getMonth()+1) + '/' + d.getDate() });
+  list.unshift({ title:title, script:script, code:code, when:(d.getMonth()+1) + '/' + d.getDate() });
   save('recent', list.slice(0, 10)); renderRecent();
 }
 
@@ -288,10 +298,12 @@ function paint(newPos, force){
 }
 
 (function initHome(){
-  var pS = getParam('s'), pT = getParam('t');
+  var pS = getParam('s'), pT = getParam('t'), pC = getParam('c'), pK = getParam('k');
   var draft = load('draft', null);
+  if (pK && /^[0-9a-f]{16,64}$/.test(pK)) save('k', pK);
+  if (pC || pK || pS){ try { history.replaceState(null, '', location.pathname); } catch(e){} }
   if (pS){ $('script').value = pS; $('title').value = pT || ''; }
-  else if (draft && draft.script){ $('script').value = draft.script; $('title').value = draft.title || ''; }
+  else if (draft && draft.script){ $('script').value = draft.script; $('title').value = draft.title || ''; code = draft.code || null; }
   else { $('script').value = SAMPLE; $('title').value = SAMPLE_TITLE; }
   $('speed').value = cfg.speed; $('font').value = cfg.font; $('boxh').value = cfg.boxh;
   $('quality').value = cfg.quality; $('countdown').value = cfg.countdown;
@@ -300,7 +312,23 @@ function paint(newPos, force){
   if (!SR) env.push('這個瀏覽器不能語音跟讀，會用固定速度');
   if (standalone) env.push('主畫面模式' + (SR ? '' : '（不支援跟讀）'));
   $('envLine').textContent = env.join('・');
+  showCode();
+  if (pC) loadFromLine(pC);
 })();
+function showCode(){ $('codeLine').hidden = !code; $('codeLine').textContent = code ? ('影片代號：' + code + '（從 LINE 帶入）') : ''; }
+function loadFromLine(c){
+  var k = load('k', '');
+  if (!/^[A-Za-z0-9-]{3,40}$/.test(c) || !k){ $('estimate').textContent = '這個連結少了資料，請從 LINE 的按鈕重新打開。'; return; }
+  $('estimate').textContent = '正在從 LINE 載入稿子…';
+  fetch(N8N + 'jwm-prompter-script?c=' + encodeURIComponent(c) + '&k=' + encodeURIComponent(k), {cache:'no-store'})
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if (!d || !d.ok) throw new Error((d && d.message) || '找不到這支稿子');
+      $('script').value = d.script || ''; $('title').value = d.title || c; code = d.code || c;
+      onEdit(); showCode();
+    })
+    .catch(function(e){ $('estimate').textContent = '載入失敗：' + e.message + '。可以直接把稿子貼上。'; });
+}
 
 /* ---------- 錄影流程 ---------- */
 var R = null;
@@ -459,7 +487,7 @@ function backHome(){
   $('stage').hidden = true; $('done').hidden = true; $('home').hidden = false;
 }
 
-var lastFile = null, lastUrl = '';
+var lastFile = null, lastUrl = '', lastBlob = null;
 function safeName(s){ return (s || '讀稿機').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40); }
 function showDone(blob, dur){
   if (lastUrl) URL.revokeObjectURL(lastUrl);
@@ -470,6 +498,9 @@ function showDone(blob, dur){
   $('playback').src = lastUrl;
   $('doneTitle').textContent = R.title || '錄好了';
   $('doneInfo').textContent = '長度 ' + Math.round(dur) + ' 秒・' + (blob.size/1024/1024).toFixed(1) + ' MB・念到 ' + Math.round(pos / Math.max(1,keyChars.length) * 100) + '%';
+  $('btnSend').hidden = !load('k', ''); $('btnSend').disabled = false; $('btnSend').textContent = '送去 JWM（到 LINE 選版型）';
+  $('sendBar').hidden = true; $('sendInfo').hidden = true; $('sendInfo').className = 'muted';
+  lastBlob = blob;
   $('done').hidden = false;
   window.scrollTo(0, 0);
 }
@@ -480,6 +511,37 @@ $('btnSave').onclick = async function(){
   } else {
     var a = document.createElement('a'); a.href = lastUrl; a.download = lastFile.name; document.body.appendChild(a); a.click(); a.remove();
   }
+};
+function pad(n){ return String(n).padStart(2,'0'); }
+function newCode(){ var d = new Date(); return 'P' + pad(d.getMonth()+1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()); }
+function sendMsg(text, cls){ var el = $('sendInfo'); el.textContent = text; el.className = 'muted ' + (cls || ''); el.hidden = false; }
+$('btnSend').onclick = function(){
+  var k = load('k', ''); if (!k || !lastBlob) return;
+  if (!code){ code = newCode(); save('draft', {title:$('title').value, script:$('script').value, code:code}); }
+  var btn = this; btn.disabled = true; btn.textContent = '上傳中…';
+  var fd = new FormData();
+  fd.append('c', code); fd.append('k', k);
+  fd.append('t', (R && R.title) || $('title').value || code);
+  fd.append('s', (R && R.text) || $('script').value || '');
+  fd.append('file', lastBlob, code + (/mp4/.test(lastBlob.type) ? '.mp4' : '.webm'));
+  var xhr = new XMLHttpRequest();
+  xhr.open('POST', N8N + 'jwm-prompter-upload');
+  $('sendBar').hidden = false; $('sendFill').style.width = '0%';
+  sendMsg('上傳中 0%（' + (lastBlob.size/1024/1024).toFixed(1) + ' MB），請不要關掉這頁');
+  xhr.upload.onprogress = function(e){ if (e.lengthComputable){ var p = Math.round(e.loaded / e.total * 100); $('sendFill').style.width = p + '%'; sendMsg('上傳中 ' + p + '%（' + (e.total/1024/1024).toFixed(1) + ' MB），請不要關掉這頁'); } };
+  xhr.onload = function(){
+    var d = null; try { d = JSON.parse(xhr.responseText); } catch(e){}
+    if (xhr.status >= 200 && xhr.status < 300 && d && d.ok){
+      $('sendFill').style.width = '100%';
+      sendMsg('已送到 JWM（代號 ' + code + '）。請到 LINE 選版型。', 'ok');
+      btn.textContent = '已送出';
+    } else {
+      sendMsg('上傳失敗：' + ((d && d.message) || ('伺服器回應 ' + xhr.status)) + '。影片還在，可以再按一次，或先存到照片。', 'bad');
+      btn.disabled = false; btn.textContent = '再送一次';
+    }
+  };
+  xhr.onerror = function(){ sendMsg('連不上 n8n（網路或伺服器沒開）。影片還在，可以再按一次，或先存到照片。', 'bad'); btn.disabled = false; btn.textContent = '再送一次'; };
+  xhr.send(fd);
 };
 $('btnRetake').onclick = function(){ $('done').hidden = true; start(true); };
 $('btnHome').onclick = function(){ backHome(); };
