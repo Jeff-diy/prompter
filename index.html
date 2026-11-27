@@ -4,389 +4,486 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>讀稿機相容測試</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="讀稿機">
+<meta name="theme-color" content="#0d1420">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>讀稿機</title>
 <style>
-/* 單一深色介面：錄影時不刺眼。版面：上方稿子、下方控制列。 */
+/* 單一深色介面（錄影時不刺眼）。版面：首頁＝貼稿＋設定；錄影頁＝全螢幕前鏡頭，稿子貼近鏡頭在上方。 */
 :root{
   --bg:#0d1420; --panel:#162131; --line:#26364d; --fg:#e8eef7; --muted:#93a3ba;
-  --accent:#f2b441; --read:#6f8199; --now:#ffd166; --ok:#45c48b; --bad:#ef6b6b;
+  --accent:#f2b441; --accent-ink:#1b1300; --read:#7a8aa0; --now:#ffd166; --ok:#45c48b; --bad:#ef6b6b;
   color-scheme:dark;
   font-family:-apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%}
-body{background:var(--bg);color:var(--fg);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
-.wrap{padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-h1{font-size:22px;margin:0}
-h2{font-size:17px;margin:0 0 8px}
+body{background:var(--bg);color:var(--fg);font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.wrap{padding:calc(env(safe-area-inset-top) + 16px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px,env(safe-area-inset-left));max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1{font-size:24px;margin:0;letter-spacing:.04em}
+h2{font-size:16px;margin:0}
 p{margin:0}
 .muted{color:var(--muted);font-size:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.env{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
-.env li{display:flex;justify-content:space-between;gap:8px}
-.env b{font-weight:600}
-.ok{color:var(--ok)} .bad{color:var(--bad)}
-button,.btn{appearance:none;border:0;border-radius:10px;padding:14px 16px;font-size:17px;font-weight:600;background:var(--accent);color:#1b1300;text-align:center;text-decoration:none;display:block;width:100%;cursor:pointer}
-button.sec,.btn.sec{background:#2a3a52;color:var(--fg)}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:16px;padding:10px;border-radius:8px;background:#0f1826;color:var(--fg);border:1px solid var(--line)}
+textarea{min-height:200px;resize:vertical;line-height:1.6}
+label{font-size:14px;color:var(--muted)}
+.field{display:flex;flex-direction:column;gap:4px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1;min-width:0}
+input[type=range]{width:100%;accent-color:var(--accent)}
+button,.btn{appearance:none;border:0;border-radius:10px;padding:14px 16px;font-size:17px;font-weight:600;background:var(--accent);color:var(--accent-ink);text-align:center;text-decoration:none;display:block;width:100%;cursor:pointer;font-family:inherit}
+button.sec{background:#2a3a52;color:var(--fg)}
+button.small{padding:8px 12px;font-size:14px;width:auto}
 button:disabled{opacity:.45}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-label.row{display:flex;gap:8px;align-items:center;font-size:15px}
-select{font-size:16px;padding:8px;border-radius:8px;background:#0f1826;color:var(--fg);border:1px solid var(--line);flex:1}
+.seg{display:flex;background:#0f1826;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg button{background:transparent;color:var(--muted);padding:9px 6px;font-size:15px}
+.seg button[aria-pressed=true]{background:#2a3a52;color:var(--fg)}
+.recent{display:flex;flex-direction:column;gap:6px}
+.recent button{background:#0f1826;color:var(--fg);border:1px solid var(--line);text-align:left;font-weight:500;font-size:15px;padding:10px 12px;display:flex;justify-content:space-between;gap:8px}
+.recent small{color:var(--muted);font-weight:400;white-space:nowrap}
+.note{font-size:13px;color:var(--muted)}
 
-/* 錄影畫面 */
-#stage{position:fixed;inset:0;background:#000;z-index:20;display:flex;flex-direction:column}
-#stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-#prompt{position:relative;z-index:2;margin:calc(env(safe-area-inset-top) + 8px) 10px 0;max-height:34vh;overflow-y:auto;background:rgba(0,0,0,.55);border-radius:12px;padding:12px 14px;font-size:26px;line-height:1.55;letter-spacing:.02em;-webkit-overflow-scrolling:touch}
+/* 錄影頁 */
+#stage{position:fixed;inset:0;background:#000;z-index:20;overflow:hidden}
+#preview{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#prompt{position:absolute;z-index:2;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + 6px);overflow-y:auto;background:rgba(0,0,0,.55);border-radius:12px;padding:10px 14px;line-height:1.55;letter-spacing:.02em;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+#prompt::-webkit-scrollbar{display:none}
 #prompt span.r{color:var(--read)}
-#prompt span.n{color:var(--now);background:rgba(255,209,102,.18);border-radius:3px}
-#hud{position:relative;z-index:2;margin:8px 10px 0;display:flex;flex-wrap:wrap;gap:6px;font-size:13px}
-#hud span{background:rgba(0,0,0,.6);padding:4px 8px;border-radius:99px}
-#heard{position:relative;z-index:2;margin:6px 10px 0;font-size:13px;color:#cfd8e6;background:rgba(0,0,0,.5);padding:4px 8px;border-radius:8px;min-height:1.5em}
-#stopbar{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:12px max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 14px) max(16px,env(safe-area-inset-left))}
-#stopBtn{background:var(--bad);color:#fff}
+#prompt span.n{color:var(--now);background:rgba(255,209,102,.2);border-radius:3px}
+#hud{position:absolute;z-index:3;left:0;right:0;display:flex;justify-content:center;gap:6px;font-size:13px;pointer-events:none}
+#hud span{background:rgba(0,0,0,.6);padding:3px 9px;border-radius:99px}
+#hudRec.on{background:var(--bad);color:#fff}
+#count{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;font-size:120px;font-weight:700;color:#fff;text-shadow:0 4px 30px rgba(0,0,0,.6);pointer-events:none}
+#toast{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 96px);background:rgba(0,0,0,.75);padding:8px 14px;border-radius:10px;font-size:14px;max-width:90%;text-align:center}
+#controls{position:absolute;z-index:4;left:0;right:0;bottom:0;padding:10px max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 14px) max(16px,env(safe-area-inset-left));display:flex;gap:8px;align-items:center}
+#controls button{flex:1}
+#btnStop{background:var(--bad);color:#fff;flex:2}
+#speedBox{display:flex;gap:6px;align-items:center;flex:2}
+#speedBox span{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums;font-size:14px}
 #timer{font-variant-numeric:tabular-nums}
 
-#playback{width:100%;border-radius:10px;background:#000;max-height:60vh}
-#log{font:12px/1.45 ui-monospace,Menlo,monospace;color:var(--muted);white-space:pre-wrap;max-height:220px;overflow:auto;background:#0a111b;border-radius:8px;padding:8px;margin:0}
-#summary{width:100%;min-height:150px;font:13px/1.5 ui-monospace,Menlo,monospace;background:#0a111b;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px}
-.verdict{font-size:18px;font-weight:700}
+#playback{width:100%;border-radius:10px;background:#000;max-height:62vh}
 </style>
 </head>
 <body>
+
+<!-- 首頁 -->
 <div class="wrap" id="home">
-  <div>
-    <h1>讀稿機相容測試</h1>
-    <p class="muted">檢查這支 iPhone 能不能「一邊錄影，一邊聽你念稿並跟著亮字」。請用 Safari 開這頁。</p>
+  <div class="row" style="align-items:flex-end">
+    <h1>讀稿機</h1>
+    <p class="muted" id="envLine" style="text-align:right;flex:2"></p>
   </div>
 
   <div class="card">
-    <h2>這支手機支援什麼</h2>
-    <ul class="env" id="env"></ul>
+    <div class="field">
+      <label for="title">影片名稱（存檔用）</label>
+      <input type="text" id="title" placeholder="例：保單健檢 30 秒">
+    </div>
+    <div class="field">
+      <label for="script">逐字稿</label>
+      <textarea id="script" placeholder="把逐字稿貼在這裡"></textarea>
+    </div>
+    <p class="note" id="estimate"></p>
   </div>
 
   <div class="card">
-    <h2>開始測試</h2>
-    <p class="muted">每個測試錄約 20 秒，照著畫面上方的稿子念，中間停 3 秒再繼續念。</p>
-    <label class="row" for="order">順序
-      <select id="order">
-        <option value="rec-first">先開錄影，再開語音辨識</option>
-        <option value="sr-first">先開語音辨識，再開錄影</option>
-      </select>
-    </label>
-    <button id="btnA">測試 A：錄影＋跟讀同時跑</button>
-    <button id="btnB" class="sec">測試 B：只跟讀（不錄影）</button>
-    <button id="btnC" class="sec">測試 C：只錄影（不跟讀）</button>
+    <h2>捲動方式</h2>
+    <div class="seg" role="group" aria-label="捲動方式">
+      <button type="button" id="modeFollow" aria-pressed="true">跟讀（聽我念）</button>
+      <button type="button" id="modeAuto" aria-pressed="false">固定速度</button>
+    </div>
+    <div class="field" id="speedField">
+      <label for="speed">固定速度：每秒 <b id="speedVal"></b> 字</label>
+      <input type="range" id="speed" min="2" max="8" step="0.5">
+    </div>
+    <div class="field">
+      <label for="font">字體大小：<b id="fontVal"></b></label>
+      <input type="range" id="font" min="20" max="44" step="2">
+    </div>
+    <div class="field">
+      <label for="boxh">稿子區高度：螢幕的 <b id="boxhVal"></b>%</label>
+      <input type="range" id="boxh" min="25" max="60" step="5">
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="quality">畫質</label>
+        <select id="quality">
+          <option value="high">高畫質（約 1 MB／秒）</option>
+          <option value="std">標準（約 0.5 MB／秒）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="countdown">開錄倒數</label>
+        <select id="countdown">
+          <option value="3">3 秒</option>
+          <option value="5">5 秒</option>
+          <option value="0">不倒數</option>
+        </select>
+      </div>
+    </div>
   </div>
 
-  <div class="card" id="result" hidden>
-    <h2 id="resTitle">測試結果</h2>
-    <p class="verdict" id="verdict"></p>
-    <video id="playback" controls playsinline hidden></video>
-    <button id="saveBtn" hidden>存到手機（分享 → 儲存影片）</button>
-    <a id="dlLink" class="btn sec" hidden>下載影片檔</a>
-    <p class="muted">把下面這段結果複製起來，貼回給 Claude。</p>
-    <textarea id="summary" readonly></textarea>
-    <button id="copyBtn" class="sec">複製結果</button>
+  <button id="btnRecord">開始錄影</button>
+  <button id="btnPractice" class="sec">只練習（不錄影）</button>
+
+  <div class="card" id="recentCard" hidden>
+    <h2>最近的稿子</h2>
+    <div class="recent" id="recent"></div>
   </div>
 
-  <div class="card">
-    <h2>技術紀錄</h2>
-    <pre id="log"></pre>
-  </div>
+  <p class="note">小提醒：請用 Safari 開。第一次會問相機、麥克風、語音辨識權限，都按「允許」。錄的時候可以點稿子上任何一個字，讓亮字跳到那裡。</p>
 </div>
 
+<!-- 錄影頁 -->
 <div id="stage" hidden>
   <video id="preview" playsinline muted autoplay></video>
   <div id="prompt"></div>
-  <div id="hud">
-    <span id="hudRec">錄影：—</span>
-    <span id="hudSr">跟讀：—</span>
-    <span id="hudMic">麥克風：—</span>
-    <span id="hudPos">進度：0%</span>
-    <span id="timer">00:00</span>
+  <div id="hud"><span id="hudRec">準備中</span><span id="timer">00:00</span><span id="hudMode"></span></div>
+  <div id="count" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="controls">
+    <div id="speedBox" hidden>
+      <button class="sec small" id="slower" aria-label="慢一點">慢</button>
+      <span id="speedNow"></span>
+      <button class="sec small" id="faster" aria-label="快一點">快</button>
+    </div>
+    <button class="sec" id="btnPause" hidden>暫停</button>
+    <button id="btnStop">停止</button>
   </div>
-  <div id="heard"></div>
-  <div id="stopbar"><button id="stopBtn">停止</button></div>
+</div>
+
+<!-- 錄完 -->
+<div class="wrap" id="done" hidden>
+  <h1 id="doneTitle">錄好了</h1>
+  <video id="playback" controls playsinline></video>
+  <p class="muted" id="doneInfo"></p>
+  <button id="btnSave">存到照片</button>
+  <button id="btnRetake" class="sec">重錄這支</button>
+  <button id="btnHome" class="sec">回首頁</button>
+  <p class="note">按「存到照片」會打開分享選單，請選「儲存影片」。如果沒出現，請按住上方影片，選「儲存到照片」。</p>
 </div>
 
 <script>
 (function(){
 'use strict';
-var SCRIPT = '大家好，我是傑夫。今天花三十秒，跟你聊一個很多人都忽略的問題：你的保險，到底有沒有跟上你的人生？結婚、買房、生小孩，每一個階段的保障需求都不一樣。如果你的保單還停在十年前，那可能就是時候重新檢視了。有問題歡迎留言，我們下次見。';
-
-var $ = function(id){return document.getElementById(id);};
+var $ = function(id){ return document.getElementById(id); };
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-var t0 = Date.now();
-var logLines = [];
-function log(msg){
-  var s = ((Date.now()-t0)/1000).toFixed(1).padStart(6,' ') + 's  ' + msg;
-  logLines.push(s);
-  var el = $('log'); el.textContent = logLines.slice(-200).join('\n'); el.scrollTop = el.scrollHeight;
-}
-window.__log = logLines;
+var standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
 
-function pickMime(){
-  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
-  var list = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
-  for (var i=0;i<list.length;i++){ if (MediaRecorder.isTypeSupported(list[i])) return list[i]; }
-  return '';
-}
-var MIME = pickMime();
-var ua = navigator.userAgent;
-var iosVer = (ua.match(/OS (\d+)_(\d+)/)||[]).slice(1).join('.') || '（非 iOS）';
-var isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|Line\//.test(ua);
-var standalone = !!(window.navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+/* ---------- 儲存（只存在這支手機） ---------- */
+function load(k, d){ try { var v = localStorage.getItem('prompter.' + k); return v === null ? d : JSON.parse(v); } catch(e){ return d; } }
+function save(k, v){ try { localStorage.setItem('prompter.' + k, JSON.stringify(v)); } catch(e){} }
 
-var ENV = {
-  'iOS 版本': iosVer,
-  '瀏覽器是 Safari': isSafari,
-  '安全連線 (HTTPS)': window.isSecureContext,
-  '可開相機/麥克風': !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
-  '可錄影 (MediaRecorder)': !!window.MediaRecorder,
-  '錄影格式': MIME || '無',
-  '可語音辨識': !!SR,
-  '可分享檔案': !!(navigator.canShare),
-  '主畫面模式': standalone
-};
-(function renderEnv(){
-  var ul = $('env');
-  Object.keys(ENV).forEach(function(k){
-    var v = ENV[k], li = document.createElement('li');
-    var a = document.createElement('span'); a.textContent = k;
-    var b = document.createElement('b');
-    if (typeof v === 'boolean'){ b.textContent = v ? '✓ 可以' : '✗ 不行'; b.className = v ? 'ok':'bad'; }
-    else b.textContent = v;
-    li.appendChild(a); li.appendChild(b); ul.appendChild(li);
+var SAMPLE_TITLE = '範例：保單健檢 30 秒';
+var SAMPLE = '大家好，我是傑夫。今天花三十秒，跟你聊一個很多人都忽略的問題：你的保險，到底有沒有跟上你的人生？\n\n結婚、買房、生小孩，每一個階段的保障需求都不一樣。如果你的保單還停在十年前，那可能就是時候重新檢視了。\n\n有問題歡迎留言，我們下次見。';
+
+var cfg = Object.assign({ mode:'follow', speed:4.5, font:28, boxh:38, quality:'high', countdown:'3' }, load('cfg', {}));
+function saveCfg(){ save('cfg', cfg); }
+
+/* ---------- 首頁 ---------- */
+function getParam(name){ try { return new URLSearchParams(location.search).get(name); } catch(e){ return null; } }
+function refreshLabels(){
+  $('speedVal').textContent = cfg.speed; $('fontVal').textContent = cfg.font + 'px'; $('boxhVal').textContent = cfg.boxh;
+}
+function setMode(m){
+  if (m === 'follow' && !SR) m = 'auto';
+  cfg.mode = m; saveCfg();
+  $('modeFollow').setAttribute('aria-pressed', String(m === 'follow'));
+  $('modeAuto').setAttribute('aria-pressed', String(m === 'auto'));
+  $('speedField').hidden = m !== 'auto';
+}
+function countKeys(t){ var n = 0; for (var i=0;i<t.length;i++) if (isKey(t[i])) n++; return n; }
+function estimate(){
+  var n = countKeys($('script').value);
+  var sec = Math.round(n / 4.5);
+  $('estimate').textContent = n ? ('共 ' + n + ' 字，正常語速約 ' + sec + ' 秒') : '';
+}
+$('modeFollow').onclick = function(){ setMode('follow'); };
+$('modeAuto').onclick = function(){ setMode('auto'); };
+$('speed').oninput = function(){ cfg.speed = parseFloat(this.value); refreshLabels(); saveCfg(); };
+$('font').oninput = function(){ cfg.font = parseInt(this.value,10); refreshLabels(); saveCfg(); };
+$('boxh').oninput = function(){ cfg.boxh = parseInt(this.value,10); refreshLabels(); saveCfg(); };
+$('quality').onchange = function(){ cfg.quality = this.value; saveCfg(); };
+$('countdown').onchange = function(){ cfg.countdown = this.value; saveCfg(); };
+var draftTimer = 0;
+function onEdit(){ estimate(); clearTimeout(draftTimer); draftTimer = setTimeout(function(){ save('draft', {title:$('title').value, script:$('script').value}); }, 400); }
+$('script').oninput = onEdit; $('title').oninput = onEdit;
+
+function renderRecent(){
+  var list = load('recent', []), box = $('recent');
+  box.textContent = '';
+  $('recentCard').hidden = !list.length;
+  list.forEach(function(it){
+    var b = document.createElement('button'); b.type = 'button';
+    var s = document.createElement('span'); s.textContent = it.title || it.script.slice(0, 16);
+    var sm = document.createElement('small'); sm.textContent = it.when || '';
+    b.appendChild(s); b.appendChild(sm);
+    b.onclick = function(){ $('script').value = it.script; $('title').value = it.title || ''; onEdit(); window.scrollTo({top:0, behavior:'smooth'}); };
+    box.appendChild(b);
   });
-  log('UA: ' + ua);
-  if (/Line\//.test(ua)) log('注意：目前在 LINE 內建瀏覽器，請改用 Safari 開啟。');
-})();
+}
+function remember(title, script){
+  var list = load('recent', []).filter(function(it){ return it.script !== script; });
+  var d = new Date();
+  list.unshift({ title:title, script:script, when:(d.getMonth()+1) + '/' + d.getDate() });
+  save('recent', list.slice(0, 10)); renderRecent();
+}
 
-/* ---------- 稿子與比對 ---------- */
-var spans = [], keyIdx = [], keyChars = [];
+/* ---------- 稿子比對 ---------- */
+var CN = '零一二三四五六七八九';
 function isKey(c){ return /[㐀-鿿豈-﫿A-Za-z0-9]/.test(c); }
-function norm(c){ return c.toLowerCase(); }
-function renderScript(){
-  var box = $('prompt'); box.textContent=''; spans=[]; keyIdx=[]; keyChars=[];
-  for (var i=0;i<SCRIPT.length;i++){
-    var s = document.createElement('span'); s.textContent = SCRIPT[i]; box.appendChild(s); spans.push(s);
-    if (isKey(SCRIPT[i])){ keyIdx.push(i); keyChars.push(norm(SCRIPT[i])); }
+function norm(c){ if (c >= '0' && c <= '9') return CN[+c]; if (c === '兩') return '二'; if (c === '台') return '臺'; return c.toLowerCase(); }
+var spans = [], keyIdx = [], keyChars = [];
+function renderScript(text){
+  var box = $('prompt'); box.textContent = ''; spans = []; keyIdx = []; keyChars = [];
+  for (var i=0;i<text.length;i++){
+    var ch = text[i];
+    if (ch === '\n'){ box.appendChild(document.createElement('br')); spans.push(null); continue; }
+    var s = document.createElement('span'); s.textContent = ch; s.dataset.i = i; box.appendChild(s); spans.push(s);
+    if (isKey(ch)){ keyIdx.push(i); keyChars.push(norm(ch)); }
   }
+  var spacer = document.createElement('div'); spacer.style.height = '80%'; spacer.setAttribute('aria-hidden','true'); box.appendChild(spacer);
   box.scrollTop = 0;
 }
-var WINDOW = 6;
+var WINDOW = 8, RESYNC = 40;
 function advance(p, text){
+  var miss = 0, tail = [];
   for (var i=0;i<text.length;i++){
     var c = text[i]; if (!isKey(c)) continue; c = norm(c);
-    var lim = Math.min(keyChars.length, p + WINDOW);
-    for (var k=p;k<lim;k++){ if (keyChars[k] === c){ p = k+1; break; } }
+    tail.push(c); if (tail.length > 3) tail.shift();
+    var lim = Math.min(keyChars.length, p + WINDOW), hit = false;
+    for (var k=p;k<lim;k++){ if (keyChars[k] === c){ p = k+1; hit = true; break; } }
+    if (hit){ miss = 0; continue; }
+    miss++;
+    if (miss >= 3 && tail.length === 3){
+      var lim2 = Math.min(keyChars.length - 2, p + RESYNC);
+      for (var j=p;j<lim2;j++){
+        if (keyChars[j] === tail[0] && keyChars[j+1] === tail[1] && keyChars[j+2] === tail[2]){ p = j+3; miss = 0; break; }
+      }
+    }
   }
   return p;
 }
-window.__advance = function(p,t){ if(!keyChars.length) renderScript(); return advance(p,t); };
-var basePos = 0, shownPos = 0, lastMoveAt = 0, maxGap = 0, moves = 0;
-function paint(pos){
-  if (pos <= shownPos) return;
-  var now = Date.now();
-  if (lastMoveAt){ maxGap = Math.max(maxGap, now - lastMoveAt); }
-  lastMoveAt = now; moves++;
-  shownPos = pos;
-  var upto = pos < keyIdx.length ? keyIdx[pos] : SCRIPT.length;
-  for (var i=0;i<spans.length;i++){ spans[i].className = i < upto ? 'r' : (i === upto ? 'n' : ''); }
-  var cur = spans[Math.min(upto, spans.length-1)], box = $('prompt');
-  var target = cur.offsetTop - box.clientHeight * 0.3;
-  try { box.scrollTo({top: Math.max(0,target), behavior:'smooth'}); } catch(e){ box.scrollTop = Math.max(0,target); }
-  $('hudPos').textContent = '進度：' + Math.round(pos / keyChars.length * 100) + '%';
+window.__prompter = { advance: function(p, t, script){ renderScript(script || $('script').value); return advance(p, t); } };
+
+var pos = 0;           // 已念到第幾個「字」（keyChars 索引）
+var basePos = 0;       // 本次辨識段落開始時的位置
+function paint(newPos, force){
+  newPos = Math.max(0, Math.min(keyChars.length, newPos));
+  if (!force && newPos <= pos) return;
+  pos = newPos;
+  var upto = pos < keyIdx.length ? keyIdx[pos] : spans.length;
+  for (var i=0;i<spans.length;i++){ var s = spans[i]; if (s) s.className = i < upto ? 'r' : (i === upto ? 'n' : ''); }
+  var cur = null;
+  for (var j=Math.min(upto, spans.length-1); j>=0 && !cur; j--) cur = spans[j];
+  if (!cur) return;
+  var box = $('prompt'), target = Math.max(0, cur.offsetTop - box.clientHeight * 0.28);
+  try { box.scrollTo({top:target, behavior:'smooth'}); } catch(e){ box.scrollTop = target; }
 }
 
-/* ---------- 狀態 ---------- */
-var S = null;
-function fresh(mode){
-  return { mode:mode, running:false, stream:null, rec:null, chunks:[], sr:null, srStarts:0, srEnds:0,
-    srErrors:[], srResults:0, firstResultAt:0, micEvents:[], startAt:0, timerId:0, blob:null, wake:null };
+(function initHome(){
+  var pS = getParam('s'), pT = getParam('t');
+  var draft = load('draft', null);
+  if (pS){ $('script').value = pS; $('title').value = pT || ''; }
+  else if (draft && draft.script){ $('script').value = draft.script; $('title').value = draft.title || ''; }
+  else { $('script').value = SAMPLE; $('title').value = SAMPLE_TITLE; }
+  $('speed').value = cfg.speed; $('font').value = cfg.font; $('boxh').value = cfg.boxh;
+  $('quality').value = cfg.quality; $('countdown').value = cfg.countdown;
+  setMode(cfg.mode); refreshLabels(); renderRecent(); estimate();
+  var env = [];
+  if (!SR) env.push('這個瀏覽器不能語音跟讀，會用固定速度');
+  if (standalone) env.push('主畫面模式' + (SR ? '' : '（不支援跟讀）'));
+  $('envLine').textContent = env.join('・');
+})();
+
+/* ---------- 錄影流程 ---------- */
+var R = null;
+function toast(msg, ms){ var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function(){ t.hidden = true; }, ms || 2500); }
+function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function pickMime(){
+  if (!window.MediaRecorder || !MediaRecorder.isTypeSupported) return '';
+  var list = ['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+  for (var i=0;i<list.length;i++) if (MediaRecorder.isTypeSupported(list[i])) return list[i];
+  return '';
 }
 
-function setHud(id, text){ $(id).textContent = text; }
+$('btnRecord').onclick = function(){ start(true); };
+$('btnPractice').onclick = function(){ start(false); };
+$('btnStop').onclick = function(){ stop(); };
+$('btnPause').onclick = function(){ if (!R) return; R.paused = !R.paused; this.textContent = R.paused ? '繼續' : '暫停'; };
+$('slower').onclick = function(){ cfg.speed = Math.max(2, cfg.speed - 0.5); saveCfg(); showSpeed(); };
+$('faster').onclick = function(){ cfg.speed = Math.min(8, cfg.speed + 0.5); saveCfg(); showSpeed(); };
+function showSpeed(){ $('speedNow').textContent = cfg.speed + ' 字/秒'; $('speed').value = cfg.speed; refreshLabels(); }
+$('prompt').addEventListener('click', function(e){
+  var i = e.target && e.target.dataset ? e.target.dataset.i : undefined;
+  if (i === undefined || !R || !R.running) return;
+  var k = 0; while (k < keyIdx.length && keyIdx[k] < +i) k++;
+  basePos = k; R.autoPos = k; R.srFails = -1; paint(k, true);
+  if (R.sr){ try { R.sr.abort(); } catch(err){} }
+});
 
-function startTimer(){
-  S.startAt = Date.now();
-  S.timerId = setInterval(function(){
-    var s = Math.floor((Date.now()-S.startAt)/1000);
-    $('timer').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
-  }, 250);
+async function start(withVideo){
+  var text = $('script').value.replace(/\r/g,'').trim();
+  if (!countKeys(text)){ $('script').focus(); return; }
+  var title = $('title').value.trim();
+  remember(title, text);
+  R = { withVideo:withVideo, title:title, text:text, mode:cfg.mode, running:true, recording:false, paused:false,
+        stream:null, rec:null, chunks:[], sr:null, srFails:0, autoPos:0, last:0, startAt:0, timer:0, wake:null, raf:0 };
+  renderScript(text); pos = 0; basePos = 0; paint(0, true);
+  var box = $('prompt'); box.style.fontSize = cfg.font + 'px'; box.style.height = cfg.boxh + 'vh';
+  $('hud').style.top = 'calc(env(safe-area-inset-top) + ' + cfg.boxh + 'vh + 12px)';
+  $('hudMode').textContent = R.mode === 'follow' ? '跟讀' : '固定速度';
+  $('hudRec').textContent = withVideo ? '準備中' : '練習'; $('hudRec').className = '';
+  $('timer').textContent = '00:00';
+  $('speedBox').hidden = $('btnPause').hidden = R.mode !== 'auto';
+  $('btnPause').textContent = '暫停'; showSpeed();
+  $('home').hidden = true; $('done').hidden = true; $('stage').hidden = false;
+  try { if (navigator.wakeLock) R.wake = await navigator.wakeLock.request('screen'); } catch(e){}
+  try {
+    if (withVideo){
+      var hi = cfg.quality === 'high';
+      R.stream = await navigator.mediaDevices.getUserMedia({
+        video:{ facingMode:'user', width:{ideal: hi ? 1920 : 1280}, height:{ideal: hi ? 1080 : 720}, frameRate:{ideal:30} },
+        audio:{ echoCancellation:true, noiseSuppression:true }
+      });
+    } else {
+      R.stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'user' }, audio:false });
+    }
+    var v = $('preview'); v.srcObject = R.stream; try { await v.play(); } catch(e){}
+  } catch(err){
+    if (withVideo){ toast('打不開相機或麥克風（' + err.name + '）。請到「設定 → App → Safari → 相機／麥克風」改成允許。', 6000); await wait(4000); return backHome(); }
+  }
+  if (!R.running) return;
+  var n = parseInt(cfg.countdown, 10);
+  for (var c=n; c>0 && R.running; c--){ $('count').textContent = c; $('count').hidden = false; await wait(1000); }
+  $('count').hidden = true;
+  if (!R.running) return;
+  if (withVideo) startRecorder();
+  R.startAt = Date.now();
+  R.timer = setInterval(tick, 250);
+  if (R.mode === 'follow') startSR(); else startAuto();
 }
 
-async function openCamera(){
-  log('要求相機＋麥克風權限…');
-  var stream = await navigator.mediaDevices.getUserMedia({
-    video:{facingMode:'user', width:{ideal:1080}, height:{ideal:1920}},
-    audio:{echoCancellation:true, noiseSuppression:true}
-  });
-  S.stream = stream;
-  var v = $('preview'); v.srcObject = stream; try { await v.play(); } catch(e){ log('預覽播放：'+e.message); }
-  stream.getAudioTracks().forEach(function(t){
-    log('麥克風軌道：' + t.label + '，狀態 ' + t.readyState + (t.muted?'（靜音）':''));
-    setHud('hudMic', '麥克風：' + (t.muted ? '靜音' : '正常'));
-    t.onmute = function(){ S.micEvents.push('mute@'+secs()); log('⚠ 錄影麥克風被靜音（可能被語音辨識搶走）'); setHud('hudMic','麥克風：被靜音'); };
-    t.onunmute = function(){ S.micEvents.push('unmute@'+secs()); log('麥克風恢復'); setHud('hudMic','麥克風：正常'); };
-    t.onended = function(){ S.micEvents.push('ended@'+secs()); log('⚠ 錄影麥克風軌道結束'); setHud('hudMic','麥克風：已中斷'); };
-  });
-  stream.getVideoTracks().forEach(function(t){ var st = t.getSettings ? t.getSettings() : {}; log('鏡頭：' + (st.width||'?') + '×' + (st.height||'?')); });
+function tick(){
+  var s = Math.floor((Date.now() - R.startAt) / 1000);
+  $('timer').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
 }
-function secs(){ return ((Date.now()-S.startAt)/1000).toFixed(1)+'s'; }
 
 function startRecorder(){
-  var opts = MIME ? {mimeType: MIME} : {};
-  var rec = new MediaRecorder(S.stream, opts);
-  S.rec = rec; S.chunks = [];
-  rec.ondataavailable = function(e){ if (e.data && e.data.size) S.chunks.push(e.data); };
-  rec.onerror = function(e){ log('錄影錯誤：' + (e.error && e.error.name)); };
-  rec.start(1000);
-  log('開始錄影，格式 ' + (rec.mimeType || MIME || '預設'));
-  setHud('hudRec','錄影：錄製中');
+  var mime = pickMime(), opts = {};
+  if (mime) opts.mimeType = mime;
+  opts.videoBitsPerSecond = cfg.quality === 'high' ? 8000000 : 4000000;
+  opts.audioBitsPerSecond = 128000;
+  try { R.rec = new MediaRecorder(R.stream, opts); }
+  catch(e){ delete opts.videoBitsPerSecond; delete opts.audioBitsPerSecond; R.rec = new MediaRecorder(R.stream, opts); }
+  R.chunks = [];
+  R.rec.ondataavailable = function(e){ if (e.data && e.data.size) R.chunks.push(e.data); };
+  R.rec.start(1000);
+  R.recording = true;
+  $('hudRec').textContent = '● 錄影中'; $('hudRec').className = 'on';
 }
 
 function startSR(){
-  if (!SR){ log('這個瀏覽器沒有語音辨識'); setHud('hudSr','跟讀：不支援'); return; }
   var r = new SR();
   r.lang = 'zh-TW'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-  S.sr = r;
-  r.onstart = function(){ S.srStarts++; log('語音辨識啟動（第 ' + S.srStarts + ' 次）'); setHud('hudSr','跟讀：聆聽中'); };
+  R.sr = r;
   r.onresult = function(e){
-    S.srResults++; if (!S.firstResultAt) S.firstResultAt = Date.now();
+    R.srFails = 0;
     var text = '';
-    for (var i=0;i<e.results.length;i++){ text += e.results[i][0].transcript; }
-    $('heard').textContent = '聽到：' + text.slice(-40);
-    var p = advance(basePos, text);
-    paint(p);
+    for (var i=0;i<e.results.length;i++) text += e.results[i][0].transcript;
+    paint(advance(basePos, text));
   };
-  r.onerror = function(e){ S.srErrors.push(e.error); log('語音辨識錯誤：' + e.error); setHud('hudSr','跟讀：錯誤 ' + e.error); };
+  r.onerror = function(e){
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed'){
+      R.srDenied = true;
+      toast('語音辨識沒有權限，已改成固定速度捲動。', 4000);
+      switchToAuto();
+    }
+  };
   r.onend = function(){
-    S.srEnds++; basePos = shownPos;
-    log('語音辨識結束（第 ' + S.srEnds + ' 次）');
-    if (S.running && S.srErrors.slice(-1)[0] !== 'not-allowed'){
-      setTimeout(function(){ if (S.running){ try { r.start(); } catch(err){ log('重啟失敗：' + err.message); } } }, 150);
-    } else setHud('hudSr','跟讀：已停止');
+    basePos = pos;
+    if (!R || !R.running || R.mode !== 'follow' || R.srDenied) return;
+    R.srFails++;
+    if (R.srFails > 5){ toast('語音辨識一直中斷，已改成固定速度捲動。', 4000); return switchToAuto(); }
+    setTimeout(function(){ if (R && R.running && R.mode === 'follow'){ try { r.start(); } catch(err){} } }, 120);
   };
-  try { r.start(); } catch(err){ log('語音辨識無法啟動：' + err.message); }
+  try { r.start(); } catch(err){ switchToAuto(); }
 }
-
-async function run(mode){
-  S = fresh(mode); basePos = 0; shownPos = -1; lastMoveAt = 0; maxGap = 0; moves = 0;
-  renderScript(); shownPos = 0;
-  $('heard').textContent = ''; setHud('hudRec','錄影：—'); setHud('hudSr','跟讀：—'); setHud('hudMic','麥克風：—'); setHud('hudPos','進度：0%');
-  $('result').hidden = true;
-  $('stage').hidden = false;
-  S.running = true; startTimer();
-  log('===== 開始測試 ' + mode + '（順序：' + $('order').value + '）=====');
-  try { if (navigator.wakeLock) S.wake = await navigator.wakeLock.request('screen'); } catch(e){}
-  try {
-    var srFirst = $('order').value === 'sr-first';
-    if (mode === 'B'){ startSR(); }
-    else if (mode === 'C'){ await openCamera(); startRecorder(); }
-    else if (srFirst){ startSR(); await wait(1200); await openCamera(); startRecorder(); }
-    else { await openCamera(); startRecorder(); await wait(500); startSR(); }
-  } catch(err){
-    log('啟動失敗：' + err.name + ' ' + err.message);
-    S.fatal = err.name + '：' + err.message;
-    stop();
-  }
+function switchToAuto(){
+  if (!R || R.mode === 'auto') return;
+  R.mode = 'auto'; $('hudMode').textContent = '固定速度';
+  $('speedBox').hidden = $('btnPause').hidden = false; showSpeed();
+  if (R.sr){ try { R.sr.abort(); } catch(e){} }
+  startAuto();
 }
-function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function startAuto(){
+  R.autoPos = pos; R.last = performance.now();
+  var step = function(now){
+    if (!R || !R.running || R.mode !== 'auto') return;
+    var dt = (now - R.last) / 1000; R.last = now;
+    if (!R.paused){ R.autoPos += cfg.speed * dt; paint(Math.floor(R.autoPos)); }
+    R.raf = requestAnimationFrame(step);
+  };
+  R.raf = requestAnimationFrame(step);
+}
 
 async function stop(){
-  if (!S || !S.running) return;
-  S.running = false; clearInterval(S.timerId);
-  var dur = ((Date.now()-S.startAt)/1000).toFixed(1);
-  if (S.sr){ try { S.sr.stop(); } catch(e){} }
+  if (!R || !R.running) return;
+  R.running = false;
+  clearInterval(R.timer); cancelAnimationFrame(R.raf);
+  if (R.sr){ try { R.sr.stop(); } catch(e){} }
+  var dur = R.startAt ? (Date.now() - R.startAt) / 1000 : 0;
   var blob = null;
-  if (S.rec && S.rec.state !== 'inactive'){
+  if (R.rec && R.rec.state !== 'inactive'){
     blob = await new Promise(function(res){
-      S.rec.onstop = function(){ res(new Blob(S.chunks, {type: S.rec.mimeType || MIME || 'video/mp4'})); };
-      S.rec.stop();
+      R.rec.onstop = function(){ res(new Blob(R.chunks, {type: R.rec.mimeType || 'video/mp4'})); };
+      R.rec.stop();
     });
   }
-  if (S.stream) S.stream.getTracks().forEach(function(t){ t.stop(); });
-  if (S.wake){ try { S.wake.release(); } catch(e){} }
-  $('stage').hidden = true;
-  S.blob = blob;
-  log('停止，共 ' + dur + ' 秒');
-  await showResult(dur);
+  if (R.stream) R.stream.getTracks().forEach(function(t){ t.stop(); });
+  $('preview').srcObject = null;
+  if (R.wake){ try { R.wake.release(); } catch(e){} }
+  $('stage').hidden = true; $('count').hidden = true;
+  if (!blob) return backHome();
+  showDone(blob, dur);
 }
 
-async function audioCheck(blob){
-  try {
-    var AC = window.AudioContext || window.webkitAudioContext;
-    var ctx = new AC();
-    var buf = await blob.arrayBuffer();
-    var audio = await new Promise(function(res, rej){
-      var p = ctx.decodeAudioData(buf, res, rej); if (p && p.then) p.then(res, rej);
-    });
-    var data = audio.getChannelData(0), sum = 0, step = Math.max(1, Math.floor(data.length/200000));
-    var n = 0, loudSec = 0, win = Math.floor(audio.sampleRate/step/10), acc = 0, cnt = 0;
-    for (var i=0;i<data.length;i+=step){ var v = data[i]*data[i]; sum += v; n++; acc += v; cnt++; if (cnt >= win){ if (Math.sqrt(acc/cnt) > 0.01) loudSec += 0.1; acc = 0; cnt = 0; } }
-    try { ctx.close(); } catch(e){}
-    return { ok:true, seconds: audio.duration.toFixed(1), rms: Math.sqrt(sum/n).toFixed(4), voiced: loudSec.toFixed(1) };
-  } catch(e){ return { ok:false, err: (e && (e.message || e.name)) || '無法解析' }; }
+function backHome(){
+  if (R){ R.running = false; if (R.stream) R.stream.getTracks().forEach(function(t){ t.stop(); }); }
+  $('stage').hidden = true; $('done').hidden = true; $('home').hidden = false;
 }
 
-async function showResult(dur){
-  var lines = [], verdict = [];
-  lines.push('讀稿機相容測試結果');
-  lines.push('測試：' + S.mode + '｜順序：' + $('order').value + '｜長度：' + dur + ' 秒');
-  lines.push('iOS ' + iosVer + '｜Safari：' + (isSafari?'是':'否') + '｜主畫面模式：' + (standalone?'是':'否') + '｜格式：' + (MIME||'無'));
-  if (S.fatal){ lines.push('啟動失敗：' + S.fatal); verdict.push('✗ 啟動失敗'); }
-  if (S.mode !== 'C'){
-    var pct = keyChars.length ? Math.round(shownPos/keyChars.length*100) : 0;
-    lines.push('跟讀：啟動 ' + S.srStarts + ' 次、結束 ' + S.srEnds + ' 次、收到結果 ' + S.srResults + ' 次、亮字到 ' + pct + '%、最長卡住 ' + (maxGap/1000).toFixed(1) + ' 秒');
-    if (S.srErrors.length) lines.push('跟讀錯誤：' + S.srErrors.join(', '));
-    verdict.push(S.srResults > 0 && pct >= 20 ? '✓ 亮字有在跑（' + pct + '%）' : '✗ 亮字沒跟上（' + pct + '%）');
+var lastFile = null, lastUrl = '';
+function safeName(s){ return (s || '讀稿機').replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 40); }
+function showDone(blob, dur){
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(blob);
+  var ext = /mp4/.test(blob.type) ? 'mp4' : 'webm';
+  var d = new Date(), stamp = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0') + '-' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0');
+  lastFile = new File([blob], safeName(R.title) + '-' + stamp + '.' + ext, {type: blob.type});
+  $('playback').src = lastUrl;
+  $('doneTitle').textContent = R.title || '錄好了';
+  $('doneInfo').textContent = '長度 ' + Math.round(dur) + ' 秒・' + (blob.size/1024/1024).toFixed(1) + ' MB・念到 ' + Math.round(pos / Math.max(1,keyChars.length) * 100) + '%';
+  $('done').hidden = false;
+  window.scrollTo(0, 0);
+}
+$('btnSave').onclick = async function(){
+  if (!lastFile) return;
+  if (navigator.canShare && navigator.canShare({files:[lastFile]})){
+    try { await navigator.share({files:[lastFile]}); } catch(e){}
+  } else {
+    var a = document.createElement('a'); a.href = lastUrl; a.download = lastFile.name; document.body.appendChild(a); a.click(); a.remove();
   }
-  if (S.mode !== 'B'){
-    lines.push('麥克風事件：' + (S.micEvents.join(', ') || '無'));
-    if (S.blob){
-      lines.push('影片大小：' + (S.blob.size/1024/1024).toFixed(2) + ' MB');
-      var ac = await audioCheck(S.blob);
-      if (ac.ok){
-        lines.push('影片音軌：' + ac.seconds + ' 秒、平均音量 ' + ac.rms + '、有聲音約 ' + ac.voiced + ' 秒');
-        verdict.push(parseFloat(ac.voiced) >= 2 ? '✓ 影片有錄到聲音' : '✗ 影片聲音很小或沒有');
-      } else {
-        lines.push('影片音軌：自動檢查失敗（' + ac.err + '），請用耳朵聽');
-        verdict.push('？ 聲音請用耳朵確認');
-      }
-      var url = URL.createObjectURL(S.blob);
-      var pv = $('playback'); pv.src = url; pv.hidden = false;
-      var ext = /mp4/.test(S.blob.type) ? 'mp4' : 'webm';
-      var name = 'prompter-test-' + new Date().toISOString().slice(0,19).replace(/[-:T]/g,'') + '.' + ext;
-      S.file = new File([S.blob], name, {type: S.blob.type});
-      $('saveBtn').hidden = !(navigator.canShare && navigator.canShare({files:[S.file]}));
-      var a = $('dlLink'); a.href = url; a.download = name; a.hidden = false;
-    } else { lines.push('影片：沒有產生'); verdict.push('✗ 沒有影片'); }
-  } else { $('playback').hidden = true; $('saveBtn').hidden = true; $('dlLink').hidden = true; }
-  lines.push('—— 紀錄 ——');
-  lines = lines.concat(logLines.slice(-40));
-  $('resTitle').textContent = '測試 ' + S.mode + ' 結果';
-  $('verdict').textContent = verdict.join('　');
-  $('summary').value = lines.join('\n');
-  $('result').hidden = false;
-  $('result').scrollIntoView({behavior:'smooth'});
-}
-
-$('btnA').onclick = function(){ run('A'); };
-$('btnB').onclick = function(){ run('B'); };
-$('btnC').onclick = function(){ run('C'); };
-$('stopBtn').onclick = function(){ stop(); };
-$('saveBtn').onclick = async function(){
-  try { await navigator.share({files:[S.file], title:'讀稿機測試影片'}); log('已開啟分享選單'); }
-  catch(e){ log('分享取消或失敗：' + e.name); }
 };
-$('copyBtn').onclick = async function(){
-  var ta = $('summary');
-  try { await navigator.clipboard.writeText(ta.value); $('copyBtn').textContent = '已複製'; }
-  catch(e){ ta.focus(); ta.select(); $('copyBtn').textContent = '請長按文字框選「拷貝」'; }
-};
-window.__state = function(){ return S; };
+$('btnRetake').onclick = function(){ $('done').hidden = true; start(true); };
+$('btnHome').onclick = function(){ backHome(); };
+document.addEventListener('visibilitychange', function(){ if (document.hidden && R && R.running) stop(); });
 })();
 </script>
 </body>
