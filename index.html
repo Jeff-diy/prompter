@@ -136,6 +136,8 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
   <button id="btnRecord">開始錄影</button>
   <button id="btnPractice" class="sec">只練習（不錄影）</button>
+  <button id="btnPick" class="sec">送已經錄好的影片去 JWM</button>
+  <input type="file" id="pickFile" accept="video/*" hidden>
 
   <div class="card" id="recentCard" hidden>
     <h2>最近的稿子</h2>
@@ -168,7 +170,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <h1 id="doneTitle">錄好了</h1>
   <video id="playback" controls playsinline></video>
   <p class="muted" id="doneInfo"></p>
-  <button id="btnSend" hidden>送去 JWM（到 LINE 選版型）</button>
+  <button id="btnSend">送去 JWM（到 LINE 選版型）</button>
   <div class="bar" id="sendBar" hidden><i id="sendFill"></i></div>
   <p class="muted" id="sendInfo" hidden></p>
   <button id="btnSave" class="sec">存到照片</button>
@@ -497,8 +499,8 @@ function showDone(blob, dur){
   lastFile = new File([blob], safeName(R.title) + '-' + stamp + '.' + ext, {type: blob.type});
   $('playback').src = lastUrl;
   $('doneTitle').textContent = R.title || '錄好了';
-  $('doneInfo').textContent = '長度 ' + Math.round(dur) + ' 秒・' + (blob.size/1024/1024).toFixed(1) + ' MB・念到 ' + Math.round(pos / Math.max(1,keyChars.length) * 100) + '%';
-  $('btnSend').hidden = !load('k', ''); $('btnSend').disabled = false; $('btnSend').textContent = '送去 JWM（到 LINE 選版型）';
+  $('doneInfo').textContent = (dur ? '長度 ' + Math.round(dur) + ' 秒・' : '') + (blob.size/1024/1024).toFixed(1) + ' MB' + (keyChars.length && pos ? '・念到 ' + Math.round(pos / keyChars.length * 100) + '%' : '');
+  $('btnSend').disabled = false; $('btnSend').textContent = '送去 JWM（到 LINE 選版型）';
   $('sendBar').hidden = true; $('sendInfo').hidden = true; $('sendInfo').className = 'muted';
   lastBlob = blob;
   $('done').hidden = false;
@@ -516,7 +518,8 @@ function pad(n){ return String(n).padStart(2,'0'); }
 function newCode(){ var d = new Date(); return 'P' + pad(d.getMonth()+1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()); }
 function sendMsg(text, cls){ var el = $('sendInfo'); el.textContent = text; el.className = 'muted ' + (cls || ''); el.hidden = false; }
 $('btnSend').onclick = function(){
-  var k = load('k', ''); if (!k || !lastBlob) return;
+  var k = load('k', ''); if (!lastBlob) return;
+  if (!k){ sendMsg('這個瀏覽器還沒從 LINE 打開過讀稿機，所以還不能送。請先按「存到照片」保存這支影片，再到 LINE 按「用讀稿機拍」打開一次（之後就會記住），然後在首頁按「送已經錄好的影片去 JWM」選這支影片。', 'bad'); return; }
   if (!code){ code = newCode(); save('draft', {title:$('title').value, script:$('script').value, code:code}); }
   var btn = this; btn.disabled = true; btn.textContent = '上傳中…';
   var fd = new FormData();
@@ -543,6 +546,18 @@ $('btnSend').onclick = function(){
   xhr.onerror = function(){ sendMsg('連不上 n8n（網路或伺服器沒開）。影片還在，可以再按一次，或先存到照片。', 'bad'); btn.disabled = false; btn.textContent = '再送一次'; };
   xhr.send(fd);
 };
+$('btnPick').onclick = function(){
+  if (!load('k', '')){ alertBox('這個瀏覽器還沒從 LINE 打開過讀稿機。請先到 LINE 按「用讀稿機拍」打開一次，之後就可以送影片。'); return; }
+  $('pickFile').value = ''; $('pickFile').click();
+};
+$('pickFile').onchange = function(){
+  var f = this.files && this.files[0]; if (!f) return;
+  R = { title: $('title').value.trim() || f.name.replace(/\.[^.]+$/, ''), text: $('script').value, running:false };
+  keyChars = []; pos = 0;
+  $('home').hidden = true;
+  showDone(f, 0);
+};
+function alertBox(t){ var el = $('estimate'); if (el){ el.textContent = t; el.scrollIntoView({block:'center'}); } }
 $('btnRetake').onclick = function(){ $('done').hidden = true; start(true); };
 $('btnHome').onclick = function(){ backHome(); };
 document.addEventListener('visibilitychange', function(){ if (document.hidden && R && R.running) stop(); });
