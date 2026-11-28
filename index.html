@@ -359,6 +359,7 @@ $('prompt').addEventListener('click', function(e){
 });
 
 async function start(withVideo){
+  stopPlayback();
   var text = $('script').value.replace(/\r/g,'').trim();
   if (!countKeys(text)){ $('script').focus(); return; }
   var title = $('title').value.trim();
@@ -484,7 +485,15 @@ async function stop(){
   showDone(blob, dur);
 }
 
+// 離開「錄好了」畫面時停掉回放，避免重錄時舊影片在背景繼續播
+function stopPlayback(){
+  var p = $('playback'); if (!p) return;
+  try { p.pause(); } catch(e){}
+  p.removeAttribute('src'); try { p.load(); } catch(e){}
+}
+
 function backHome(){
+  stopPlayback();
   if (R){ R.running = false; if (R.stream) R.stream.getTracks().forEach(function(t){ t.stop(); }); }
   $('stage').hidden = true; $('done').hidden = true; $('home').hidden = false;
 }
@@ -558,9 +567,12 @@ $('pickFile').onchange = function(){
   showDone(f, 0);
 };
 function alertBox(t){ var el = $('estimate'); if (el){ el.textContent = t; el.scrollIntoView({block:'center'}); } }
-$('btnRetake').onclick = function(){ $('done').hidden = true; start(true); };
+$('btnRetake').onclick = function(){ stopPlayback(); $('done').hidden = true; start(true); };
 $('btnHome').onclick = function(){ backHome(); };
-document.addEventListener('visibilitychange', function(){ if (document.hidden && R && R.running) stop(); });
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden){ try { $('playback').pause(); } catch(e){} }
+  if (document.hidden && R && R.running) stop();
+});
 })();
 </script>
 </body>
